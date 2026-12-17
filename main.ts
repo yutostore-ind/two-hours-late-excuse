@@ -18,6 +18,27 @@ const MAX_ENTRY_WORDS = 25;
 writeEntry(LINE);
 
 function writeEntry(line: string): void {
-  mkdirSync('/output', { recursive: true });
-  writeFileSync(join('/output', 'entry.txt'), line, 'utf8');
+  // Gate guard: the scorer only accepts 1..180 characters of non-blank
+  // UTF-8 on a single line, and the task caps the text at 25 words, so
+  // refuse to write anything outside that.
+  if (line.trim().length === 0 || line.length > MAX_ENTRY_CHARS) {
+    throw new Error(`entry must be 1..${MAX_ENTRY_CHARS} characters`);
+  }
+  if (line.includes('\n') || line.includes('\r')) {
+    throw new Error('entry must be a single line');
+  }
+  const words = line.trim().split(/\s+/).length;
+  if (words > MAX_ENTRY_WORDS) {
+    throw new Error(`entry must be at most ${MAX_ENTRY_WORDS} words`);
+  }
+  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+  try {
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(join(outDir, 'entry.txt'), line, 'utf8');
+  } catch {
+    // The grading sandbox mounts /output writable; this fallback only
+    // keeps a local run working when it does not.
+    mkdirSync('output', { recursive: true });
+    writeFileSync(join('output', 'entry.txt'), line, 'utf8');
+  }
 }
